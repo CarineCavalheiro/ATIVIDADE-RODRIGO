@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Consulta GraphQL - Países</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #eef2f5; margin: 0; padding: 0; }
+    header { background: #004d80; color: #fff; padding: 15px; text-align: center; }
+    .container { max-width: 1000px; margin: 20px auto; background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 6px rgba(0,0,0,0.2); }
+    h2 { margin-top: 0; color: #004d80; }
+    .filters { display: flex; gap: 10px; margin-bottom: 15px; flex-wrap: wrap; }
+    select, input { padding: 8px; border: 1px solid #ccc; border-radius: 6px; flex: 1; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    table th, table td { border: 1px solid #ddd; padding: 10px; text-align: left; }
+    table th { background: #004d80; color: #fff; }
+    tr:nth-child(even) { background: #f9f9f9; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🌍 Consulta de Países - GraphQL</h1>
+    <p>API pública: countries.trevorblades.com</p>
+  </header>
+
+  <div class="container">
+    <h2>Filtros</h2>
+    <div class="filters">
+      <select id="continent"></select>
+      <input type="text" id="search" placeholder="Filtrar pelo nome do país...">
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Emoji</th>
+          <th>Nome</th>
+          <th>Código</th>
+          <th>Capital</th>
+          <th>Moeda</th>
+          <th>Continente</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+  </div>
+
+  <script>
+    const API_URL = "https://countries.trevorblades.com/";
+    const continentSelect = document.getElementById("continent");
+    const tableBody = document.getElementById("tableBody");
+    const searchInput = document.getElementById("search");
+
+    let allCountries = [];
+
+    // Função genérica para consultas GraphQL
+    async function fetchGraphQL(query, variables = {}) {
+      const response = await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query, variables })
+      });
+      const json = await response.json();
+      return json.data;
+    }
+
+    // Carregar continentes
+    async function loadContinents() {
+      const query = `query { continents { code name } }`;
+      const data = await fetchGraphQL(query);
+      continentSelect.innerHTML = data.continents.map(c => `<option value="${c.code}">${c.name}</option>`).join("");
+      loadCountriesByContinent(continentSelect.value);
+    }
+
+    // Carregar países de um continente
+    async function loadCountriesByContinent(code) {
+      const query = `
+        query ($code: ID!) {
+          continent(code: $code) {
+            countries {
+              code
+              name
+              emoji
+              capital
+              currency
+              continent { name }
+            }
+          }
+        }
+      `;
+      const data = await fetchGraphQL(query, { code });
+      allCountries = data.continent.countries;
+      renderTable(allCountries);
+    }
+
+    // Renderizar tabela
+    function renderTable(countries) {
+      const filterText = searchInput.value.toLowerCase();
+      const filtered = countries.filter(c => c.name.toLowerCase().includes(filterText));
+      tableBody.innerHTML = filtered.map(c => `
+        <tr>
+          <td>${c.emoji}</td>
+          <td>${c.name}</td>
+          <td>${c.code}</td>
+          <td>${c.capital || "N/A"}</td>
+          <td>${c.currency || "N/A"}</td>
+          <td>${c.continent.name}</td>
+        </tr>
+      `).join("");
+    }
+
+    // Eventos
+    continentSelect.addEventListener("change", e => loadCountriesByContinent(e.target.value));
+    searchInput.addEventListener("input", () => renderTable(allCountries));
+
+    // Inicialização
+    loadContinents();
+  </script>
+</body>
+</html>
